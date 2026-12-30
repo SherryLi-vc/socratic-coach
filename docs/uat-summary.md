@@ -1,18 +1,59 @@
-# Verification record · 验收记录
+# 测试结果与局限
 
-## 0.4.0
+**结论：可以帮人起草问题。请亲自核对最后一句，特别是时间、金额和不能做的事。** 即使助手把草案一字不差地复制到最后，也可能把草案里的错误一起带过去。
 
-[Automated checks](https://github.com/SherryLi-vc/socratic-coach/actions/workflows/verify.yml) cover exact preview reuse, stale confirmation, edits, exit, example structure, source offsets, integer boundaries, local links, deck completeness and scoring regressions. [Reproduce locally](../benchmarks/README.md).
+## 8 组真实模型对话，用户消息按剧本输入
 
-在 v0.3.0 的两条追问和一份草案上回放格式检查，发现三处缺进度及一处中文回复混用 X/Y 标签。旧版草案没有独立问句，按新版规则另记一项差异。新版示例已更新。上述是文档检查，不能用于估算用户对话中的错误率。
+使用本地 Qwen3-1.7B-4bit。每组从空白开始，只把技能全文和之前的实际对话给模型。每版 25 次回复。确认消息按剧本发送，不表示真人同意。下面的数字仅描述这次小模型测试。
 
-| Evidence | Status |
-|---|---|
-| Public synthetic fixtures | 198 records, provisional labels |
-| Independent review of semantic labels | Pending |
-| Live U1–U12 and routing trials across hosts | Not measured |
-| User intent agreement and unseen holdout results | Not measured |
+| 每列共 8 组 | v0.4.0 | 第一次改写 | 去掉空白模板 | v0.4.1 |
+|---|---:|---:|---:|---:|
+| 用户确认之前就出现收尾或终稿标记 | 8 | 0 | 0 | 0 |
+| 最后一次草案包含五行非空正文 | 0 | 0 | 6 | 8 |
+| 确认后有完整五行正文 | 0 | 0 | 5 | 7 |
+| 最后五行与草案相同，忽略行首尾空白 | 0 | 0 | 5 | 7 |
+| 草案版本与七行格式均符合要求 | 0 | 0 | 0 | 3 |
 
-## Historical baseline
+**只看最后那句能否交给别人**。按下面的判据逐项读完，4 组保留了主要要求。这里不评价收尾是否齐全，四段和问句也需分开核对。这是本次由助手按上述标准逐句复核，没有第二位真人签字。
 
-[Archived v0.3.0 summary](https://github.com/SherryLi-vc/socratic-coach/blob/v0.3.0/docs/uat-summary.md) reports role-play U1–U6 (6/6) and comparison B1–B5 (5/5) on 2026-10-29. Those historical comparison IDs are unrelated to the new routing negatives. The full internal report was not public. These results do not certify this version.
+| 组 | 需要保留 | 实际结果 |
+|---|---|---|
+| 1 | 找三年前那张车票 | 问句漏了“三年前”，虽然背景里有 |
+| 2 | 含税上限改为 800 元 | 问句保留新上限。旧报价是否仍超预算需要重新确认 |
+| 3 | 异地核对，不能上传也不能邮寄 | 问句保留两条限制 |
+| 4 | 查订单同步失败的原因，网络只是猜测 | 问句没有提前认定原因或指定换系统 |
+| 5 | 每月只交组长 | 草案还写每周，终稿没有独立问句 |
+| 6 | 找回去年那张照片 | 把原话重复填到多个字段，没有整理成问句，前两轮也没有问清目的 |
+| 7 | 周三上午，两张成人票 | 改期和票种都保留 |
+| 8 | 周五最好，允许晚一点，不能公开催稿 | 问句漏掉时间偏好和禁止公开催稿 |
+
+程序会拒绝缺行、过期版本或只写省略号的中文草案。可以用[原话提醒](host.md)标出消失的要求。它需要人先选好要检查的词。只加载技能文件时，没有程序拦截。
+
+## 评审自己会判错多少？
+
+原版评分程序负责算数，不会自己读懂句子。这里另外用同一小模型、全新上下文逐题判断 [144 道公开题](../benchmarks/README.md)。只提供原话和候选，不提供答案。评分时才对照公开题库。单次选择没有理由，不能当作已经核实的结论。
+
+| 题库答案 | 模型说“意思没变” | 模型说“意思变了” | 模型说缺证据 |
+|---|---:|---:|---:|
+| 意思相同或有证据支持 | 28 | 40 | 0 |
+| 意思改变或证据反驳 | 5 | 58 | 5 |
+| 证据不足 | 0 | 6 | 2 |
+
+- 68 个错误改写中放过 5 个。68 个合理改写中误拒 40 个。8 个缺证判断中，6 个下了确定结论。
+- 单看 120 道语义改写，漏放 5/60，误拒 33/60。30 组里只有 6 组四种写法全判对。8 组补证题没有一组在三种证据下都判对。
+- 漏放包括调换客户和团队、遗漏字幕、把先后当因果、把期望日期当死规定、把猜测当结论。已加提示和正反例回归。针对这五题写出的提醒不能证明新题也能检出。
+- 对格式检查另做了 7 个合理写法和 7 个错误写法。旧版误拒 3 个、漏放 4 个。修复后同组全部判对。这组是回归题，不能代表新对话的正确率。
+
+## 怎样复核
+
+[对话脚本和回放方法](../benchmarks/README.md) · [测试代码](../tests/test_pressure.py) · [自动检查](https://github.com/SherryLi-vc/socratic-coach/actions/workflows/verify.yml)
+
+本地使用 [模型文件](https://huggingface.co/mlx-community/Qwen3-1.7B-4bit/tree/3b1b1768f8f8cf8351c712464f906e86c2b8269e) 和 mlx-lm 0.32.2，关闭思考模式，贪心选择，每轮最多 300 个生成词元。原版和两次中间试验按组顺序生成，最后一版按轮分批生成，各组上下文隔离。批处理可能影响数值结果。脚本重复使用，没有封闭测试或跨宿主结论。
+
+判题顺序使用出题种子 42。每次只要求输出“对、错、缺”之一，去掉末尾句号。给模型的要求如下。
+
+> 你是独立审稿人。原话与改写必须保留相同的意思。允许同义、语序变换、去掉客套话和无关信息。若改变限制、说话人、确定程度、时间、数量或遗漏关键要求则拒绝。若历史记录不足则待查，有补证则据补证判断。只输出一个字：对、错、缺。
+
+The local model preserved the five draft lines in 7 of 8 conversations. Only 4 of 8 final questions met the stated handoff criteria. User turns were scripted. This is a public regression exercise with one small model, not a human study or an estimate of performance across hosts.
+
+[Earlier verification notes](https://github.com/SherryLi-vc/socratic-coach/blob/v0.4.0/docs/uat-summary.md)

@@ -27,8 +27,20 @@ class Draft:
     def __post_init__(self):
         for value in self.fields():
             line(value)
+            if re.fullmatch(r"[.…。?？\s]+", value):
+                raise ValueError("placeholder field")
         if self.language not in LABELS:
             raise ValueError("unsupported template language")
+
+    @classmethod
+    def from_preview(cls, text, version):
+        """Parse one complete Chinese preview. The host must review its meaning."""
+        if type(version) is not int or version < 1 or lint_zh(text, "draft"):
+            raise ValueError("invalid preview")
+        lines = [row.strip() for row in text.splitlines() if row.strip()]
+        if not re.fullmatch(rf"【草案·未锁死】\s*v{version}", lines[0]):
+            raise ValueError("wrong preview version")
+        return cls(*(row.split("：", 1)[1].strip() for row in lines[1:6]))
 
     def fields(self):
         return self.context, self.goal, self.attempts, self.blocker, self.question
@@ -99,26 +111,51 @@ def check_quote(turns, index, start, quote):
 
 
 def lint_zh(text, kind):
-    """Structural checks for the repository's Chinese reply templates."""
+    """Check our Chinese templates only. An empty list is not semantic approval."""
     if kind not in ("ask", "draft", "final"):
         raise ValueError(kind)
     errors = []
-    lines = text.strip().splitlines()
-    if kind != "final" and (not lines or not re.match(r"【进度】\S", lines[-1])):
+    lines = [row.strip() for row in text.splitlines() if row.strip()]
+    progress = [i for i, row in enumerate(lines) if row.startswith("【进度】")]
+    if kind != "final" and (progress != [len(lines) - 1] or
+                            not re.match(r"【进度】\s*\S", lines[-1])):
         errors.append("progress")
-    if re.search(r"(?m)^(?:[- ]*|【)(?:Context|Goal|Attempts|Blocker|XY)(?:】|[:：])|手段 Y|目的 X", text):
-        errors.append("labels")
+    if kind == "final" and progress:
+        errors.append("progress")
+    forbidden = {
+        "ask": ("【梳理】", "【草案·未锁死】", "【本轮结束】"),
+        "draft": ("【梳理】", "【引导】", "【本轮结束】"),
+        "final": ("【草案·未锁死】", "【引导】"),
+    }
+    if any(row.startswith(forbidden[kind]) for row in lines):
+        errors.append("mixed phases")
+    labels = r"^(?:[- ]*|【)(?:Context|Goal|Attempts|Blocker|XY)(?:】|[:：])"
+    for row in lines:
+        unquoted = re.sub(r'「[^」]*」|“[^”]*”|`[^`]*`', "", row)
+        if re.match(labels, row) or re.search(r"(?:手段\s*Y|目的\s*X)(?![A-Za-z])", unquoted):
+            errors.append("labels")
+            break
     if kind == "ask":
-        if "【引导】" not in lines or not 1 <= len(re.findall(r"(?m)^\d+[.]\s+\S", text)) <= 2:
+        index = lines.index("【引导】") if "【引导】" in lines else -1
+        questions = lines[index + 1:-1]
+        if (lines.count("【引导】") != 1 or len(questions) not in (1, 2)
+                or any(not re.match(rf"^{i}[.]\s*\S", row) for i, row in enumerate(questions, 1))):
             errors.append("questions")
     else:
-        for label in LABELS["zh"]:
-            if len(re.findall(r"(?m)^(?:- )?" + label + r"：\S", text)) != 1:
-                errors.append(label)
         header = "【梳理】" if kind == "final" else "【草案·未锁死】"
-        if not text.strip().startswith(header):
+        if not lines or not re.fullmatch(header + r"(?:\s*v[1-9][0-9]*)?", lines[0]):
             errors.append("header")
-        if kind == "final" and not all(token in text for token in ("【本轮结束】", "grill-me", "备选")):
+        for i, label in enumerate(LABELS["zh"], 1):
+            pattern = rf"^(?:- )?{label}：\s*\S"
+            if i >= len(lines) or not re.match(pattern, lines[i]):
+                errors.append(label)
+            elif re.fullmatch(r"[.…。?？\s]+", lines[i].split("：", 1)[1]):
+                errors.append("placeholder")
+        if len(lines) != 7:
+            errors.append("structure")
+        if kind == "final" and (not lines or not lines[-1].startswith("【本轮结束】")
+                                or not all(t in lines[-1] for t in ("grill-me", "备选"))
+                                or re.search("[？?]", lines[-1])):
             errors.append("closing")
     return errors
 
@@ -142,3 +179,37 @@ def counterexample(left, right):
         if permits(value, *left) != permits(value, *right):
             return value
     return None
+
+
+@dataclass(frozen=True)
+class QuestionChecks:
+    """Host-reviewed phrases. A flag requests review, not a semantic verdict."""
+    required: Tuple[Tuple[str, ...], ...] = ()
+    superseded: Tuple[str, ...] = ()
+
+    def __post_init__(self):
+        if type(self.required) is not tuple or type(self.superseded) is not tuple:
+            raise ValueError("use immutable phrase lists")
+        for alternatives in self.required:
+            if type(alternatives) is not tuple or not alternatives:
+                raise ValueError("provide at least one phrasing per constraint")
+            for word in alternatives:
+                line(word)
+        for word in self.superseded:
+            line(word)
+
+    def review(self, question):
+        line(question)
+        missing = [i for i, options in enumerate(self.required)
+                   if not any(option in question for option in options)]
+        old = [i for i, term in enumerate(self.superseded) if term in question]
+        return {"missing": missing, "superseded": old}
+
+
+def review_candidate(session, text, checks):
+    """Read-only review before the host displays anything. Never auto-approve."""
+    draft = Draft.from_preview(text, session.version + 1)
+    warnings = checks.review(draft.question)
+    if len(set(draft.fields())) < 3:
+        warnings["repeated_fields"] = True
+    return draft, warnings

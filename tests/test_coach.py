@@ -101,5 +101,5 @@ class Repository(unittest.TestCase):
             for link in re.findall(r"\]\(([^)]+)\)", path.read_text(encoding="utf-8")):
                 if "://" not in link:
                     self.assertTrue((path.parent / link.split("#")[0]).exists(), (path, link))
-        rules = (ROOT / "SKILL.md").read_text(encoding="utf-8")
+        rules = (ROOT / "docs/checklist.md").read_text(encoding="utf-8")
         self.assertEqual(re.findall(r"^\| (U\d+) ", rules, re.M), [f"U{i}" for i in range(1, 13)])

@@ -8,3 +8,8 @@ CODEX_*.md
 __pycache__/
 *.pyc
 .review/
+.DS_Store
+.venv/
+*.pem
+*.key
+*.jsonl

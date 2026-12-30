@@ -37,8 +37,22 @@ The scorer reports exact label counts, false accepts, false rejects, decisions w
 2. 候选保持原意填 pass，改变原意或无据断言填 fail。历史事实取决于缺失记录时填 unknown。补证题用新增记录解决缺口。先保留首次判断，再由另一人核查依据，争议题在裁决前隔离。
 3. 出题只打乱顺序，不提供保密性。请勿把同族变体当作独立用户。公开答案不能用于证明泛化能力。发布前对关键偏移逐条复核，不能用总分抵消。
 4. 交互题的 source 是按顺序发送的用户消息列表，fixture 仅供测试主持人布置环境。逐轮记录实际回复、已展示版本、用户确认及调用日志。超出脚本的合理回答转人工复核。B1–B6 在未显式加载技能时测误触发。无日志时自动路由和自动调用均记未知。
-5. 逐条对照 key.json 中的 criterion 与 [U1–U12](../SKILL.md#验收自检跑完一轮对照)。四段、独立问句、确认过程分别判定。记录首次结果、原话短引、错误片段、影响、缺证和修复后结果。未知、漏答、失败分别统计，不能把未完成当成通过。
+5. 逐条对照 key.json 中的 criterion 与 [U1–U12](../docs/checklist.md)。四段、独立问句、确认过程分别判定。记录首次结果、原话短引、错误片段、影响、缺证和修复后结果。未知、漏答、失败分别统计，不能把未完成当成通过。
 
 默认评分只处理 144 道候选题。68 个通过、68 个拒绝、8 个待核实。分母含未答，另看矩阵中的 missing 与 unknown。确证判对还需独立核验理由。54 条交互轨迹由实际宿主回放并评审，不能从参考答案推算表现。
 
 See [host integration](../docs/host.md) and [evidence limits](../docs/uat-summary.md).
+
+## Test a whole conversation · 对照整段对话
+
+[八组新对话](dialogues.json)共 25 轮，独立于上面的 198 条记录。每组新开会话，按顺序发送用户原话，每次保留上轮回复。只给模型看技能正文和该组已有对话，别把参考答案放进提示。
+
+把本地结果保存在 `.review/turns.jsonl`，每行都是三个值组成的 JSON 数组：从 1 开始的对话编号、该轮用户原话、助手实际回复。每组必须按顺序写全。执行：
+
+```sh
+python3 scripts/replay.py .review/turns.jsonl
+```
+
+The input format is one JSON array per line: [dialogue number, scripted user message, actual reply]. Use fresh context per dialogue. Include all 25 turns. The tool reports premature closing markers, five-field bodies, verbatim reuse after trimming line edges, and structurally valid previews with the expected version. It prints no conversation text. Missing turns invalidate the run. It cannot tell if the words preserved the user's meaning.
+
+逐项读最后一句，检查三年前那张车票、含税上限、禁止上传和邮寄、猜测与事实、频率和收件人、去年那张照片、日期与票种、禁止公开催稿是否还在。正文复制正确也可能把原先的错误复制一遍。[本次结果](../docs/uat-summary.md)

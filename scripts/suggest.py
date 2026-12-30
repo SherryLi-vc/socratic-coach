@@ -39,10 +39,20 @@ class LocalModel:
         from mlx_lm import load
         self.model, self.tokenizer = load(str(path))
 
+        tokens = [self.tokenizer.encode(letter, add_special_tokens=False) for letter in TYPES]
+        if any(len(ids) != 1 for ids in tokens) or len({ids[0] for ids in tokens}) != len(TYPES):
+            raise ValueError("模型必须支持单个字母标签。")
+        self.allowed = [ids[0] for ids in tokens]
+
+    def sampler(self, scores):
+        import mlx.core as mx
+        ids = mx.array(self.allowed)
+        best = mx.argmax(mx.take(scores, ids, axis=-1), axis=-1)
+        return mx.take(ids, best)
+
     def __call__(self, messages):
         from mlx_lm import generate
-        from mlx_lm.sample_utils import make_sampler
         prompt = self.tokenizer.apply_chat_template(
             messages, tokenize=True, add_generation_prompt=True, enable_thinking=False)
         return generate(self.model, self.tokenizer, prompt=prompt, max_tokens=1,
-                        sampler=make_sampler(temp=0), verbose=False)
+                        sampler=self.sampler, verbose=False)

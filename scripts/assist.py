@@ -19,11 +19,37 @@ KEEP = re.compile(r'^(?:其[他余]不变|别的照旧|其余照旧|其他照旧
 GOAL = re.compile(r'^(?:我想|想要|想|我要|我需要|我的目标是|准备)')
 RULE = re.compile(r'必须|不能|不准|不许|不得|别把|只[能许有]|最好|至少|不超过|最多|严禁|不要|不允许')
 ATTEMPT = re.compile(r'^(?:我|我们)?(?:尝试过|试过|之前试过|已经试过|还没试|没试过)')
-BLOCK = re.compile(r'太[重贵小大窄远慢滑吵多少]|难[找订办]|不好找|不够|都满了|已满|找不到|卡在|听不清|容易|失败|坏了|裂痕|有真名|来不及|抢食|没有余票')
+BLOCK = re.compile(r'太[多贵少慢远大重窄小难滑吵]|不够|都满了|已满|找不到|失败|来不及')
 SPECULATE = re.compile(r'猜|怀疑|可能|推测|未经证实|没证实')
 RECIPIENT = re.compile(r'只(?:能|许)?(?:发)?给|收件人|只发给')
 TOPICS = (DAY, PRICE, AMOUNT, RECIPIENT)
+PREFIX = re.compile(r'^(?:我的目标是|我需要|我希望|希望|我打算|打算|我计划|计划|我想要|想要|我想|我要|想|准备)(?=.)')
 
+
+def safe_edit(fact, option, part):
+    """Single candidate alone does not prove a safe edit."""
+    if option.control.startswith("~"):
+        return True
+    if re.search(r"而且|并且|同时|还得|且|[，；;]|如果|除非|只有.+才", fact.value):
+        return False
+    if option.control.startswith("-"):
+        return True
+    if fact.key == "目标":
+        if RULE.search(fact.value) or any(re.search(t, fact.value) for t in TOPICS):
+            return False
+        return bool(option.fragment and re.match(r"^(?:改为|改成|换成)", part))
+    if any(re.search(t, fact.value) and not re.search(t, part) for t in TOPICS):
+        return False
+    if SPECULATE.search(fact.value) and SPECULATE.search(part):
+        return common(fact.value, part) >= 2
+    # Do not overwrite an unrelated clause just because it shares “不能”.
+    if not any(re.search(t, fact.value) and re.search(t, part) for t in TOPICS):
+        return False
+    if re.search(DAY, fact.value):
+        # A new day for a different activity cannot replace the old activity.
+        return CHANGE.sub("", re.sub(DAY, "", fact.value)) in CHANGE.sub("", re.sub(DAY, "", part))
+    old_rules = set(RULE.findall(fact.value))
+    return old_rules <= set(RULE.findall(part)) and common(fact.value, part) >= 2
 
 
 @dataclass(frozen=True)
@@ -79,8 +105,11 @@ def targets(facts, text):
     for pattern in TOPICS:
         if re.search(pattern, text):
             matches = [f for f in pool if re.search(pattern, f.value)]
+            if pattern == AMOUNT:
+                # One trip and twelve seats are different dimensions.
+                units = {v[-1] for v in re.findall(pattern, text)}
+                matches = [f for f in matches if any(v[-1] in units for v in re.findall(pattern, f.value))]
             if matches:
-                # Explicit repeated names may disambiguate. Numbers alone never do.
                 return matches
     if SPECULATE.search(text):
         matches = [f for f in pool if SPECULATE.search(f.value)]
@@ -119,6 +148,8 @@ def classify(text, guess):
         return "条件"
     if BLOCK.search(text):
         return "难处"
+    if guess == "尝试" and re.search(r"试了|用过|做过|找过|已经.+过", text):
+        return "尝试"
     if guess in ("目标", "难处", "条件"):
         return guess
     # An unsupported model label must never suppress a source clause.
@@ -132,16 +163,18 @@ class Assistant:
         self.serial = 0
         self.pending = None
         self.last = None
+        self.shown = False
 
     def receive(self, text):
         if self.pending is not None:
             raise ValueError("请先处理当前分歧。")
+        self.shown = False
+        self.last = None
         parts = divide(text)
         marked_source(text, parts)
         self.serial += 1
         event = "input-" + str(self.serial)
         self.book.receive(event, text)
-        self.last = None
         self.pending = (text, parts, event)
         return [request(part, self.book.facts) for part in parts]
 
@@ -153,12 +186,17 @@ class Assistant:
         if self.pending is None:
             raise ValueError("没有需要整理的新消息。")
         source, parts, event = self.pending
+        self.last = None
         if len(responses) != len(parts):
             raise ValueError("模型没有逐句返回建议，请重试。")
         facts = self.book.facts
         occupied = {f.key for f in facts}
         choices, conflicts = [], []
         guesses = tuple(label(response) for response in responses)
+        # Prefer an explicit difficulty to a weak model guess earlier in the turn.
+        kinds = [classify(part, guess) for part, guess in zip(parts, guesses)]
+        clear_blocker = any(kind == "难处" and BLOCK.search(part)
+                            for kind, part in zip(kinds, parts))
         for i, (part, guess) in enumerate(zip(parts, guesses)):
             next_part = parts[i+1] if i+1 < len(parts) else ""
             add = Option("另加一条", f"+条件{self.serial}_{i}")
@@ -176,7 +214,8 @@ class Assistant:
                 continue
             remove = bool(REMOVE.search(part))
             matches = targets(facts, part)
-            if change and re.match(r'^不.+了$', prev) and any(f.key == "目标" for f in facts):
+            if change and re.match(r'^不.+了$', prev) and any(
+                    f.key == "目标" and common(f.value, prev) for f in facts):
                 matches = [f for f in facts if f.key == "目标"]
             if remove:
                 matches = [f for f in matches if f.key.startswith(("条件", "背景"))]
@@ -191,16 +230,14 @@ class Assistant:
             uncertain_edit = (guess in ("修改", "撤销") and matches and not change and not remove
                               and not ATTEMPT.search(part) and not RULE.search(part)
                               and any(common(f.value, part) >= 2 for f in matches))
-            if reported and (change or remove):
+            if reported and (change or remove or exclusive or uncertain_edit):
                 choices.append(add)
                 continue
             if change or remove or exclusive or uncertain_edit:
                 pool = matches or [f for f in facts if f.key != "尝试"]
                 opts = tuple(Option(f"撤销「{f.value}」", "-" + f.key) if remove
                              else replacement(f, part) for f in pool)
-                risky = (matches and matches[0].key == "目标" and not opts[0].fragment
-                         and not GOAL.search(part))
-                if len(matches) == 1 and (change or remove) and not risky:
+                if len(matches) == 1 and (change or remove) and safe_edit(matches[0], opts[0], part):
                     choices.append(opts[0])
                 elif opts:
                     conflicts.append(Conflict(i, part, opts + (add,)))
@@ -208,7 +245,9 @@ class Assistant:
                 else:
                     choices.append(add)
                 continue
-            kind = classify(part, guess)
+            kind = kinds[i]
+            if kind == "难处" and clear_blocker and not BLOCK.search(part):
+                kind = "条件"
             if kind == "目标" and "目标" in occupied:
                 prior = next((f for f in facts if f.key == "目标"), None)
                 if prior and GOAL.search(part):
@@ -219,8 +258,8 @@ class Assistant:
             if kind == "条件" or kind in occupied:
                 choices.append(add)
             else:
-                prefix = re.match(r'^(我想|我要|我需要|想)(?=.)', part) if kind == "目标" else None
-                choices.append(Option("新增" + kind, "+" + kind + ("@" + prefix[1] if prefix else "")))
+                prefix = PREFIX.match(part) if kind == "目标" else None
+                choices.append(Option("新增" + kind, "+" + kind, part[prefix.end():] if prefix else ""))
                 occupied.add(kind)
         self.last = (guesses, tuple(choices), tuple(conflicts))
         return tuple(conflicts)
@@ -267,7 +306,12 @@ class Assistant:
             return diff, "你最后想做到什么？"
         if "难处" not in after:
             return diff, "眼下最难的是哪一步？"
-        return diff, self.book.preview("preview-" + str(self.serial))
+        return diff, self.preview()
+
+    def preview(self):
+        draft = self.book.preview("preview-" + str(self.serial))
+        self.shown = True
+        return draft
 
     def discard(self):
         """Explicitly withdraw the pending turn without restoring stale approval."""
@@ -275,13 +319,14 @@ class Assistant:
             raise ValueError("没有待处理的消息。")
         source, _, event = self.pending
         self.book.review(event, ["略"] * len(sentences(source)))
-        self.pending = self.last = None
+        self.pending = None
+        self.last = None
         if {"目标", "难处"} <= {f.key for f in self.book.facts}:
-            return self.book.preview("preview-" + str(self.serial))
+            return self.preview()
         return "已撤回，请重新说。"
 
     def finish(self, version):
-        if self.pending is not None or type(version) is not int:
+        if self.pending is not None or not self.shown or type(version) is not int:
             raise ValueError("请先处理修改。")
         return self.book.confirm("finish-" + str(version), f"确认 v{version}")
 

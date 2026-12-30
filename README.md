@@ -28,7 +28,7 @@ Start a new Codex conversation and try this:
 
 ## Keep a correction from erasing another requirement
 
-Changing Monday to Tuesday should not drop the need for a wheelchair. The [optional local tool](docs/facts.md) keeps the items you select and replaces only the ones you name. It uses Chinese controls and runs separately from the skill. [See the 12 new dialogues](docs/changes.md).
+Say which day changed and keep the rest of your plans. If two dates could fit, the [local assistant](docs/auto.md) asks which one you meant. This optional Chinese command-line tool requires a local MLX model and runs separately from the skill. The [manual editor](docs/facts.md) works without a model.
 
 ## What changes when you change your mind?
 

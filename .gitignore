@@ -4,3 +4,7 @@ logs/
 RESULT.md
 CODEX_*.md
 *.tgz
+
+__pycache__/
+*.pyc
+.review/

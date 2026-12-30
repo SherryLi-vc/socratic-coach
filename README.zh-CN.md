@@ -1,5 +1,6 @@
 # socratic-coach（苏格拉底提问教练）
 
+[![Verify](https://github.com/SherryLi-vc/socratic-coach/actions/workflows/verify.yml/badge.svg)](https://github.com/SherryLi-vc/socratic-coach/actions/workflows/verify.yml)
 [![License: MIT](https://img.shields.io/github/license/SherryLi-vc/socratic-coach)](./LICENSE)
 
 [English](./README.md) · **简体中文**
@@ -15,9 +16,15 @@
 - **进度提示与明确收尾**：每轮说明还缺什么；终稿以“本轮结束”收尾，默认推荐 grill-me，但不自动启动。
 - **跟随你的语言**：跟随对话语言（未明确时使用 agent 默认语言，再回退到中文）；中文对话只使用中文标签。
 
+## 你实际确认的内容
+
+四段和**最终要交接的那一句问题**会一起展示。改口后重新确认，定稿原样保留正文。没有提过尝试时写“未说明”。试过某个工具，不代表以后必须继续使用。
+
+[草案示例](docs/examples/01-xy-tool-request.md) · [确认后的终稿](docs/examples/03-locked-final.md) · [198 条公开测试记录](benchmarks/README.md) · [可选宿主接入](docs/host.md) · [验收范围](docs/uat-summary.md)
+
 ## 快速开始 / 安装
 
-仓库根目录本身就是 skill 文件夹。将其克隆或复制到 skills 目录，并确保文件夹名与 skill 的 `name` 一致（`socratic-coach`）。仓库包含一个 `SKILL.md`，没有脚本。
+仓库根目录本身就是 skill 文件夹。将其克隆或复制到 skills 目录，并确保文件夹名与 skill 的 `name` 一致（`socratic-coach`）。日常使用只需加载 `SKILL.md`。可选的离线校验工具只用 Python 标准库。
 
 Codex、Cursor、Gemini CLI 和 OpenCode 都会读取的用户级共享目录：
 
@@ -90,7 +97,7 @@ Skill 跟随当前对话语言。语言不明确时，使用 agent 配置的默�
 |---|---|
 | [`SKILL.md`](./SKILL.md) | 可加载的 skill 指引，包含规则、流程、模板和自检 |
 | [`docs/examples/`](./docs/examples/) | 示例对话：追问、草案和终稿 |
-| [`docs/uat-summary.md`](./docs/uat-summary.md) | UAT 摘要占位；完整报告未公开 |
+| [`docs/uat-summary.md`](./docs/uat-summary.md) | 验收范围和历史记录 |
 | [`CHANGELOG.md`](./CHANGELOG.md) | 版本与更名记录 |
 | [`LICENSE`](./LICENSE) | MIT 许可证 |
 
@@ -99,7 +106,7 @@ Skill 跟随当前对话语言。语言不明确时，使用 agent 配置的默�
 1. 核心需求确认前：不推荐工具、代码或方案，也不提前半评手段 Y 的利弊，即使被追问。
 2. 每轮提出 1–2 个承重问题：每个问题都能改变目标或卡点。可自行查明的事实不占问题名额。
 3. 澄清背景、目标、已尝试和卡点。先给出**未锁死的草案**，用户确认后再给终稿。
-4. 每轮结束都显示进度，让用户知道还缺什么。
+4. 追问和草案末尾显示进度，让用户知道还缺什么。
 5. 终稿以**本轮结束**收尾：说明问清楚已完成，默认推荐 grill-me，并列出其他后续 skill 作为备选；不自动启动或加载其他 skill。
 6. 面向用户的标签和术语跟随对话语言；中文对话不混用英文标签。
 

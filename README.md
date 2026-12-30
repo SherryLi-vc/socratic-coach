@@ -26,6 +26,10 @@ Start a new Codex conversation and try this:
 
 [简体中文](README.zh-CN.md) · [Sample conversation](docs/examples/01-xy-tool-request.md) · [Four quick exercises in Chinese](docs/try.html)
 
+## Keep a correction from erasing another requirement
+
+Changing Monday to Tuesday should not drop the need for a wheelchair. The [optional local tool](docs/facts.md) keeps the items you select and replaces only the ones you name. It uses Chinese controls and runs separately from the skill. [See the 12 new dialogues](docs/changes.md).
+
 ## What changes when you change your mind?
 
 You set a budget of 500 including tax. Then you raise the limit to 800.

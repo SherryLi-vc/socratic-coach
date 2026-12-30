@@ -1,5 +1,7 @@
 # Public calibration suite · 公开校准集
 
+[New correction dialogues · 12 组多轮改口测试](../docs/changes.md)
+
 This is a **public, synthetic** suite. It measures a reviewer's decisions on proposed rewrites separately from a coach's live behavior. Labels are provisional author judgments. No private conversations, API keys, network, third-party dependencies or background services are needed. Python 3.9+.
 
 | Source | Cases | How to use |

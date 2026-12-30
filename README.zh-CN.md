@@ -26,6 +26,10 @@ git clone https://github.com/SherryLi-vc/socratic-coach.git ~/.agents/skills/soc
 
 [English](README.md) · [看一段完整对话](docs/examples/01-xy-tool-request.md) · [试试四道小题](#试试四道小题)
 
+## 中途改口，其他要求还在吗？
+
+把“只能周一去”改成“只能周二去”，还要带轮椅。你可以[用本地程序只改时间](docs/facts.md)，核对新版后再确认。只加载技能文件时不会自动运行程序。[查看 12 组新对话的结果](docs/changes.md)
+
 ## 一句话，意思差在哪儿？
 
 你说“含税最多五百元”，后来改口说“上限改成八百元，还是含税”。

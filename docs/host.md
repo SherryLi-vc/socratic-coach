@@ -1,6 +1,6 @@
 # Optional host integration · 可选宿主接入
 
-Loading [SKILL.md](../SKILL.md) works on its own. Python helpers are opt-in. A host must own the event log, serialize transitions per session, display the rendered text and bind explicit user actions to the displayed version. Do not let a model submit confirmation events or override the final body.
+The complete [Skill](../SKILL.md) now calls [scripts/chat.py](../scripts/chat.py) by default for supported Chinese sessions. See [usage and storage](chat.md). The lower-level example below is for hosts implementing their own integration. A host must own the event log, serialize transitions per session, display the rendered text and bind explicit user actions to the displayed version. Do not let a model submit confirmation events or override the final body.
 
 ```python
 from scripts.coach import Draft, Session, check_quote, counterexample

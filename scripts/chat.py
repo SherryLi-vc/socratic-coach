@@ -10,9 +10,9 @@ import tempfile
 from contextlib import closing
 
 if __package__:
-    from .assist import Assistant, divide
+    from .assist import Assistant
 else:
-    from assist import Assistant, divide
+    from assist import Assistant
 
 ACCEPT = re.compile(r"(?:定稿|确认|确认定稿|可以|就这样|没问题|同意|确认这版|确认这个版本)(?: *v([0-9]+))?[。！!]?")
 FORMAT = 1
@@ -91,8 +91,13 @@ class Dialog:
                 raise ValueError("草稿已变化，不能定稿。")
             self.result = dict(kind="final", reply=final)
         else:
-            self.coach.receive(text)
-            self.parts = divide(text)
+            try:
+                self.coach.receive(text)
+            except ValueError:
+                # Persist the invalidation, even if no new draft can be built.
+                self.result = dict(kind="ask", reply="这条没能分清，请用句号分开再说一次。")
+                return
+            self.parts = self.coach.pending[1]
             self.result = dict(kind="classify", parts=list(self.parts))
 
 
@@ -103,8 +108,10 @@ def run(payload):
     ticket = event.pop("ticket", None)
     root = Path(tempfile.gettempdir())
     if ticket is None:
-        if set(event) != {"text"}:
+        if set(event) != {"text"} or not isinstance(event["text"], str) or not event["text"].strip():
             raise ValueError("首次调用需要用户原话。")
+        if ACCEPT.fullmatch(event["text"].strip()):
+            raise ValueError("还没有可以确认的草稿。")
         key = secrets.token_hex(16)
         folder = root / ("socratic-" + key)
         folder.mkdir(mode=0o700)

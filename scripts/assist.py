@@ -12,7 +12,7 @@ else:
 
 DAY = r'(?:周|星期)[一二三四五六日天]'
 PRICE = r'(?:[0-9]+(?:\.[0-9]+)?|[零一二三四五六七八九十百千万两]+)元'
-AMOUNT = r'[0-9零一二三四五六七八九十百千万两]+(?:个|人|名|张|页|份|本|辆|分钟|小时|次)'
+AMOUNT = r'[0-9零一二三四五六七八九十百千万两]+(?:个|人|名|张|页|份|本|辆|分钟|小时|次|条|套|台|家|件|箱|组|场|天|公里|米)'
 CHANGE = re.compile(r'改(?:为|成|到|回|一下)|更正|纠正|换成|调到|调成|说错了')
 REMOVE = re.compile(r'^(?:取消|撤销|去掉|不再要求|不用再)')
 KEEP = re.compile(r'^(?:其[他余]不变|别的照旧|其余照旧|其他照旧|还是原样)$')
@@ -102,6 +102,8 @@ def common(a, b):
 
 def targets(facts, text):
     pool = [f for f in facts if f.key != "尝试"]
+    if CHANGE.search(text) and not re.search(r"建议|提议|听说|也许|或许", text):
+        pool = [f for f in pool if not re.search(r"建议|提议|听说|也许|或许", f.value)]
     for pattern in TOPICS:
         if re.search(pattern, text):
             matches = [f for f in pool if re.search(pattern, f.value)]
@@ -129,7 +131,7 @@ def replacement(fact, text):
             continue
         stub, tail = text.split(b, 1)
         if ((not tail or fact.value.endswith(a + tail)) and re.fullmatch(
-                r'(?:但|不过)?(?:日期|时间|人数|价格|金额|上限|预算|费用)?(?:再)?(?:改为|改到|改成|调到|调成|换成)', stub)):
+                r'(?:但|不过|还是)?(?:日期|时间|人数|数量|价格|金额|上限|预算|费用)?(?:再)?(?:改为|改到|改成|调到|调成|换成)', stub)):
             return Option(f"把「{fact.value}」中的{a}换成{b}", f"~{fact.key}:{a}", b)
     fragment = ""
     if fact.key == "目标":
@@ -209,7 +211,7 @@ class Assistant:
             prev = parts[i-1] if i else ""
             reported = re.search(r"建议|听说|考虑|或许|如果|也许|要不要|打算|可能|[？?「“]", part)
             change = bool(CHANGE.search(part) or prev in ("更正", "纠正"))
-            if re.search(r"不要改|不改|不能改|不许改|不用改|别改", part):
+            if re.search(r"(?:不要|不|不能|不许|不用|别|不得|不准|禁止)(?:改|换|调|取消|撤销)", part):
                 choices.append(add)
                 continue
             remove = bool(REMOVE.search(part))

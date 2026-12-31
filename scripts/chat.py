@@ -67,8 +67,9 @@ class Dialog:
     def advance(self):
         if len(self.picks) < len(self.issues):
             issue = self.issues[len(self.picks)]
-            lines = [f"“{issue.source}”要怎么处理？"]
+            lines = [f"“{issue.source}”要怎么处理？", ""]
             lines.extend(f"{n}. {opt.title}" for n, opt in enumerate(issue.options, 1))
+            lines.extend(["", "可以回编号或原词，也可以说“撤回”。"])
             self.result = dict(kind="choice", reply="\n".join(lines))
             return
         changes, draft = self.coach.apply(self.picks)

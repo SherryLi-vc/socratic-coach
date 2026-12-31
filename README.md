@@ -26,6 +26,8 @@ Start a new Codex conversation and try this:
 
 [简体中文](README.zh-CN.md) · [Sample conversation](docs/examples/01-xy-tool-request.md) · [Four quick exercises in Chinese](docs/try.html)
 
+For the Chinese Skill, see the [Codex session checks](benchmarks/codex/README.md). If the host does not select the skill automatically, start your request with `$socratic-coach`.
+
 ## Keep a correction from erasing another requirement
 
 For Chinese conversations, the complete skill uses your current chat model and a bundled Python helper. If two dates could fit, it asks which one you meant. No extra model or separate app is needed.

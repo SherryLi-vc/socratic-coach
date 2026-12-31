@@ -10,19 +10,21 @@
 - **一次只问一两件事**：只问那些会改变目标或难处的问题。
 - **留住你的原意**：试过的办法不等于非用不可。没说过的事就写“未说明”。
 - **最后一句由你定**：你能一起看到整理好的内容和问题。改了主意，就先看新版。
-- **问清就停**：你决定要不要继续做方案。助手不会自己启动其他工具。
+- **问清就停**：你决定要不要继续做方案。助手不会自己开始做方案。
 
 ## 快速开始
 
-在终端里运行下面这条命令，把它装到 Codex 等工具使用的技能目录。
+在你准备使用的项目根目录运行下面这条命令，装好后从同一个项目打开 Codex。
 
 ```sh
-git clone https://github.com/SherryLi-vc/socratic-coach.git ~/.agents/skills/socratic-coach
+git clone https://github.com/SherryLi-vc/socratic-coach.git .agents/skills/socratic-coach
 ```
 
 在 Codex 里新开对话，试着说：
 
-> $socratic-coach 我想换个笔记软件，但也说不清现在的哪里不好。
+> 帮我把问题问清楚。我想给外婆订一间民宿。楼梯太陡。只能周三入住。含税最多680元。
+
+再说“可以，但日期改到周五”。看看它有没有保留“含税最多680元”。如果没有自动使用技能，在开头加上 `$socratic-coach`。
 
 [English](README.md) · [看一段完整对话](docs/examples/01-xy-tool-request.md) · [试试四道小题](#试试四道小题)
 
@@ -70,7 +72,7 @@ Gemini CLI 用户也可运行：
 gemini skills install https://github.com/SherryLi-vc/socratic-coach.git
 ```
 
-只想在某个项目里用，就把文件夹放在该项目的 `.agents/skills/` 或 `.claude/skills/` 下。文件夹名保留 `socratic-coach`。支持读取 [SKILL.md](SKILL.md) 的工具也可以直接复制技能。只用文字聊天无需 Python，自动核对需要完整目录和 Python。
+想跨项目使用，可以把完整目录装到 `~/.agents/skills/socratic-coach`。文件夹名保留 `socratic-coach`。支持读取 [SKILL.md](SKILL.md) 的工具也可以直接复制技能。只用文字聊天无需 Python，自动核对需要完整目录和 Python。
 
 Claude Code 可用 `/socratic-coach`，Cursor 可在斜杠菜单中查找。也可以说“帮我把问题问清楚”。能否自动启动取决于你用的工具。“/苏格拉底”和“/问清楚”是提示语。助手跟随当轮语言，语言不明时沿用工具默认语言，再回退到中文。
 
@@ -78,4 +80,4 @@ Claude Code 可用 `/socratic-coach`，Cursor 可在斜杠菜单中查找。也�
 
 ## 想看它做得怎么样？
 
-[测试结果与局限](docs/uat-summary.md) · [公开题库](benchmarks/README.md) · [接入确认检查](docs/host.md) · [更新记录](CHANGELOG.md) · [MIT 许可](LICENSE)
+[Codex 实测](benchmarks/codex/README.md) · [测试结果与局限](docs/uat-summary.md) · [公开题库](benchmarks/README.md) · [接入确认检查](docs/host.md) · [更新记录](CHANGELOG.md) · [MIT 许可](LICENSE)

@@ -17,6 +17,23 @@ else:
 ACCEPT = re.compile(r"(?:定稿|确认|确认定稿|可以|就这样|没问题|同意|确认这版|确认这个版本)(?: *v([0-9]+))?[。！!]?")
 FORMAT = 1
 
+# Ignore only complete requests for coaching, never a clause naming a real task.
+INTRO = re.compile(
+    r"(?:(?:我有个想法(?:一直)?(?:讲|说)不清|我想把这件事理清楚)[，,])?"
+    r"(?:(?:能否|能不能|能|请)?(?:帮我|陪我)(?:把问题问清楚|把问题说清楚|理一理|梳理一下|"
+    r"(?:整理|梳理)成一个问题)(?:[，,](?:最后)?(?:整理|梳理)成一个问题)?)(?:吗|么)?[。！？?!\n，,：:]"
+)
+
+
+def subject(text):
+    """The event retains the original. Only split at an explicit new goal."""
+    opening = INTRO.match(text)
+    if opening:
+        rest = text[opening.end():].lstrip()
+        if re.match(r"(?:我想|想要|希望|打算|计划|准备|我要|我需要|我的目标是).+", rest):
+            return rest
+    return text
+
 
 def answer(text, issue):
     """Only accept evidence from the user's reply, never model-selected indexes."""
@@ -50,8 +67,9 @@ class Dialog:
     def advance(self):
         if len(self.picks) < len(self.issues):
             issue = self.issues[len(self.picks)]
-            lines = [f"“{issue.source}”要怎么处理？"]
+            lines = [f"“{issue.source}”要怎么处理？", ""]
             lines.extend(f"{n}. {opt.title}" for n, opt in enumerate(issue.options, 1))
+            lines.extend(["", "可以回编号或原词，也可以说“撤回”。"])
             self.result = dict(kind="choice", reply="\n".join(lines))
             return
         changes, draft = self.coach.apply(self.picks)
@@ -92,7 +110,7 @@ class Dialog:
             self.result = dict(kind="final", reply=final)
         else:
             try:
-                self.coach.receive(text)
+                self.coach.receive(subject(text) if not self.coach.serial else text)
             except ValueError:
                 # Persist the invalidation, even if no new draft can be built.
                 self.result = dict(kind="ask", reply="这条没能分清，请用句号分开再说一次。")

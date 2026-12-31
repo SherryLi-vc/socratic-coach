@@ -117,6 +117,21 @@ class Chat(unittest.TestCase):
         run(dict(ticket=b["ticket"], text="定稿"))
         self.assertFalse(list(self.root.iterdir()))
 
+    def test_literal_unit_without_dictionary(self):
+        state = run({"text": "我想录节目。环境太吵。至少录6期。每期最多8分钟。"})
+        state = run(dict(ticket=state["ticket"], labels="ABDD"))
+        state = run(dict(ticket=state["ticket"], text="数量改为9期。"))
+        state = run(dict(ticket=state["ticket"], labels="E"))
+        self.assertEqual("draft", state["kind"])
+        self.assertIn("至少录9期；每期最多8分钟", state["reply"])
+
+    def test_shared_suffix_is_not_a_shared_unit(self):
+        state = run({"text": "我想跑步。膝盖疼。全程3公里。热身300米。"})
+        state = run(dict(ticket=state["ticket"], labels="ABDD"))
+        state = run(dict(ticket=state["ticket"], text="改成200米。"))
+        state = run(dict(ticket=state["ticket"], labels="E"))
+        self.assertIn("全程3公里；热身200米", state["reply"])
+
     def test_detect_damaged_history(self):
         token = self.draft()["ticket"]
         db = sqlite3.connect(next(self.root.glob("*/chat.db")))

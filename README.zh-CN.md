@@ -28,9 +28,11 @@ git clone https://github.com/SherryLi-vc/socratic-coach.git ~/.agents/skills/soc
 
 ## 中途改口，其他要求还在吗？
 
-说“预算改为七百元”，[本地自动整理工具](docs/auto.md)会保留其他要求。如果有两笔费用，它会问你改哪一笔。你可以继续说，最后输入“定稿”。需要自己准备本地模型，单独加载技能不会启动它。
+装好完整技能后，在支持运行 Python 3.9+ 的 Codex 等工具里直接用中文聊天。当前模型读懂你的话，随技能提供的程序记下改动。无需另装模型，也不用自己运行命令。
 
-也可[逐条手动选择](docs/facts.md)，无需模型。
+说“上限改为七百元”，只有一笔预算时直接改。有两笔费用时，助手会问你指哪一笔。最后看一眼草稿，说“定稿”就行。
+
+[看看实际用法和临时记录](docs/chat.md) · [手动选择](docs/facts.md) · [单独使用本机模型](docs/auto.md)
 
 ## 一句话，意思差在哪儿？
 
@@ -68,7 +70,7 @@ Gemini CLI 用户也可运行：
 gemini skills install https://github.com/SherryLi-vc/socratic-coach.git
 ```
 
-只想在某个项目里用，就把文件夹放在该项目的 `.agents/skills/` 或 `.claude/skills/` 下。文件夹名保留 `socratic-coach`。支持读取 [SKILL.md](SKILL.md) 的工具也可以直接复制技能。日常对话无需安装 Python。
+只想在某个项目里用，就把文件夹放在该项目的 `.agents/skills/` 或 `.claude/skills/` 下。文件夹名保留 `socratic-coach`。支持读取 [SKILL.md](SKILL.md) 的工具也可以直接复制技能。只用文字聊天无需 Python，自动核对需要完整目录和 Python。
 
 Claude Code 可用 `/socratic-coach`，Cursor 可在斜杠菜单中查找。也可以说“帮我把问题问清楚”。能否自动启动取决于你用的工具。“/苏格拉底”和“/问清楚”是提示语。助手跟随当轮语言，语言不明时沿用工具默认语言，再回退到中文。
 

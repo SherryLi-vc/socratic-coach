@@ -12,7 +12,8 @@ else:
 
 DAY = r'(?:周|星期)[一二三四五六日天]'
 PRICE = r'(?:[0-9]+(?:\.[0-9]+)?|[零一二三四五六七八九十百千万两]+)元'
-AMOUNT = r'[0-9零一二三四五六七八九十百千万两]+(?:个|人|名|张|页|份|本|辆|分钟|小时|次)'
+NUMBER = r'(?:[0-9]+(?:[.][0-9]+)?|[零一二三四五六七八九十百千万两]+)'
+AMOUNT = NUMBER + r'(?:个|人|名|张|页|份|本|辆|分钟|小时|次|条|套|台|家|件|箱|组|场|天|公里|米)'
 CHANGE = re.compile(r'改(?:为|成|到|回|一下)|更正|纠正|换成|调到|调成|说错了')
 REMOVE = re.compile(r'^(?:取消|撤销|去掉|不再要求|不用再)')
 KEEP = re.compile(r'^(?:其[他余]不变|别的照旧|其余照旧|其他照旧|还是原样)$')
@@ -30,6 +31,8 @@ def safe_edit(fact, option, part):
     """Single candidate alone does not prove a safe edit."""
     if option.control.startswith("~"):
         return True
+    if quantity(part):
+        return False
     if re.search(r"而且|并且|同时|还得|且|[，；;]|如果|除非|只有.+才", fact.value):
         return False
     if option.control.startswith("-"):
@@ -100,15 +103,29 @@ def common(a, b):
     return len({a[i:i+2] for i in range(len(a)-1) if a[i:i+2] in b})
 
 
+def quantity(text):
+    """A named quantity update can supply its own literal unit, even an unfamiliar one."""
+    match = re.fullmatch(r"(?:但|还是)?数量(?:再)?(?:改为|改成|调到|调成|换成)(" + NUMBER +
+                         r")([一-龥]{1,4})", text)
+    if not match:
+        return None
+    return match[1] + match[2], re.compile(r"(?<![0-9.])" + NUMBER + re.escape(match[2]))
+
+
 def targets(facts, text):
     pool = [f for f in facts if f.key != "尝试"]
+    if CHANGE.search(text) and not re.search(r"建议|提议|听说|也许|或许", text):
+        pool = [f for f in pool if not re.search(r"建议|提议|听说|也许|或许", f.value)]
+    update = quantity(text)
+    if update:
+        return [f for f in pool if update[1].search(f.value)]
     for pattern in TOPICS:
         if re.search(pattern, text):
             matches = [f for f in pool if re.search(pattern, f.value)]
             if pattern == AMOUNT:
                 # One trip and twelve seats are different dimensions.
-                units = {v[-1] for v in re.findall(pattern, text)}
-                matches = [f for f in matches if any(v[-1] in units for v in re.findall(pattern, f.value))]
+                units = {re.sub(NUMBER, '', v) for v in re.findall(pattern, text)}
+                matches = [f for f in matches if any(re.sub(NUMBER, "", v) in units for v in re.findall(pattern, f.value))]
             if matches:
                 return matches
     if SPECULATE.search(text):
@@ -120,16 +137,25 @@ def targets(facts, text):
 
 def replacement(fact, text):
     """Keep the prior unit's surroundings for a bare change such as 改到周六."""
+    update = quantity(text)
+    if update:
+        new_value, pattern = update
+        originals = pattern.findall(fact.value)
+        if len(originals) == 1 and fact.value.count(originals[0]) == 1:
+            old_value = originals[0]
+            return Option(f"把「{fact.value}」中的{old_value}换成{new_value}",
+                          f"~{fact.key}:{old_value}", new_value)
+        return Option(f"替换「{fact.value}」", "=" + fact.key)
     for pattern in (DAY, PRICE, AMOUNT):
         old, new = re.findall(pattern, fact.value), re.findall(pattern, text)
         if len(old) != 1 or len(new) != 1:
             continue
         a, b = old[0], new[0]
-        if pattern == AMOUNT and a[-1] != b[-1]:
+        if pattern == AMOUNT and re.sub(NUMBER, "", a) != re.sub(NUMBER, "", b):
             continue
         stub, tail = text.split(b, 1)
         if ((not tail or fact.value.endswith(a + tail)) and re.fullmatch(
-                r'(?:但|不过)?(?:日期|时间|人数|价格|金额|上限|预算|费用)?(?:再)?(?:改为|改到|改成|调到|调成|换成)', stub)):
+                r'(?:但|不过|还是)?(?:日期|时间|人数|数量|价格|金额|上限|预算|费用)?(?:再)?(?:改为|改到|改成|调到|调成|换成)', stub)):
             return Option(f"把「{fact.value}」中的{a}换成{b}", f"~{fact.key}:{a}", b)
     fragment = ""
     if fact.key == "目标":
@@ -209,7 +235,7 @@ class Assistant:
             prev = parts[i-1] if i else ""
             reported = re.search(r"建议|听说|考虑|或许|如果|也许|要不要|打算|可能|[？?「“]", part)
             change = bool(CHANGE.search(part) or prev in ("更正", "纠正"))
-            if re.search(r"不要改|不改|不能改|不许改|不用改|别改", part):
+            if re.search(r"(?:不要|不|不能|不许|不用|别|不得|不准|禁止)(?:改|换|调|取消|撤销)", part):
                 choices.append(add)
                 continue
             remove = bool(REMOVE.search(part))

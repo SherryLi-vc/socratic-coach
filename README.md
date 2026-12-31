@@ -28,7 +28,9 @@ Start a new Codex conversation and try this:
 
 ## Keep a correction from erasing another requirement
 
-Say which day changed and keep the rest of your plans. If two dates could fit, the [local assistant](docs/auto.md) asks which one you meant. This optional Chinese command-line tool requires a local MLX model and runs separately from the skill. The [manual editor](docs/facts.md) works without a model.
+For Chinese conversations, the complete skill uses your current chat model and a bundled Python helper. If two dates could fit, it asks which one you meant. No extra model or separate app is needed.
+
+The host needs Python 3.9+, permission to run scripts and a shared temporary directory. The helper saves plain text there until you confirm or exit. Other languages and hosts without tool access use ordinary chat. [How it works](docs/chat.md) · [Manual editor](docs/facts.md) · [Standalone MLX option](docs/auto.md)
 
 ## What changes when you change your mind?
 
